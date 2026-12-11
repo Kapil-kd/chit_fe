@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@layer base {
+  body { @apply bg-slate-50 text-slate-900 antialiased; }
+}
+
+@layer components {
+  .card { @apply rounded-lg border border-slate-200 bg-white p-3 shadow-sm sm:p-4; }
+  .btn { @apply inline-flex cursor-pointer items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-secondary { @apply inline-flex cursor-pointer items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-danger { @apply inline-flex cursor-pointer items-center justify-center rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50; }
+  .input { @apply mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none; }
+  .label { @apply block text-sm font-medium text-slate-700; }
+  .table-wrap { @apply overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm; }
+  .table { @apply w-full text-sm whitespace-nowrap; }
+  .table th { @apply bg-slate-100 px-2 py-2 text-left font-semibold text-slate-600 sm:px-3; }
+  .table td { @apply border-t border-slate-100 px-2 py-2 sm:px-3; }
+  .table .num { @apply text-right tabular-nums; }
+  /* On phones the first column stays put while a wide table is swiped sideways. */
+  @media (width < 40rem) {
+    .table thead th:first-child,
+    .table tbody td:first-child:not([colspan]) { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 0 var(--color-slate-200); }
+    .table tbody td:first-child:not([colspan]) { background-color: white; }
+  }
+  .link { @apply font-medium text-indigo-700 hover:underline; }
+}
