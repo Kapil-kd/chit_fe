@@ -31,7 +31,8 @@ export default function ScheduleTab() {
     <div className="space-y-3">
       <KasarHelp />
       <p className="text-xs text-slate-500">
-        Grey rows marked "estimate" have no final bid yet and assume the auction start. All amounts are in rupees.
+        Grey rows marked "estimate" have no final bid yet and assume the auction start. All amounts are in rupees. Rows marked "bid" show the
+        bids as they were entered: the amount the member gives up.
       </p>
       <div className="table-wrap">
         <table className="table">
@@ -57,12 +58,16 @@ export default function ScheduleTab() {
                   <span className="block text-xs text-slate-400">{day(row.date)}</span>
                 </td>
                 <td className="num">{row.balanceMonths}</td>
-                <td className="num">{row.hasAuction && !row.isLast ? percent(row.percentPerMonth) : '-'}</td>
-                <td className="num">{factor(row.factor)}</td>
-                <td className="num">{row.hasAuction ? money(row.auctionStart) : 'No auction'}</td>
+                <td className="num">{row.hasAuction && !row.isLast ? percent(row.byBid ? row.bidStartPercent : row.percentPerMonth) : '-'}</td>
+                <td className="num">{row.byBid ? '-' : factor(row.factor)}</td>
+                <td className="num">
+                  {row.hasAuction ? money(row.byBid ? row.bidStart : row.auctionStart) : 'No auction'}
+                  {row.byBid && <span className="block text-xs text-slate-500">bid</span>}
+                </td>
                 <td className="num">{money(row.kasarAtStart)}</td>
                 <td className="num">
-                  {money(row.auctionEnd)}
+                  {money(row.byBid ? row.bidEnd : row.auctionEnd)}
+                  {row.byBid && <span className="block text-xs text-slate-500">bid</span>}
                   {row.isEstimate && <span className="block text-xs italic">estimate</span>}
                   {row.winnerName && <span className="block text-xs text-slate-500">{row.winnerName}</span>}
                   {deleteFor(row)}

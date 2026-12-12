@@ -179,7 +179,7 @@ function AuctionForm({ group, installmentNo, byBid, onSaved, onChanged }) {
     setBusy(true);
     setFormError(null);
     try {
-      await api.post(base, { auctionEnd: review.auctionEnd, ...chosenStart, winnerMemberId: winner, auctionDate });
+      await api.post(base, { auctionEnd: review.auctionEnd, ...chosenStart, byBid, winnerMemberId: winner, auctionDate });
       onSaved(`Installment ${installmentNo} auction saved. Each member pays ${rupee(review.perMemberAmount)}.`);
     } catch (e) {
       setFormError(errorMessage(e));
