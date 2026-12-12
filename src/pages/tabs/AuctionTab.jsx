@@ -83,6 +83,7 @@ export default function AuctionTab() {
 }
 
 const standardStart = { from: 'percent', text: '1' };
+const standardBidStart = { from: 'bidPercent', text: '1' };
 
 function AuctionForm({ group, installmentNo, byBid, onSaved, onChanged }) {
   const base = `/chits/${group._id}/auctions/${installmentNo}`;
@@ -94,16 +95,17 @@ function AuctionForm({ group, installmentNo, byBid, onSaved, onChanged }) {
   const [formError, setFormError] = useState(null);
   const [busy, setBusy] = useState(false);
   // The auction start can be set as a percentage per balance month or as an amount.
-  // `typed` is { from: 'percent' | 'amount' | 'bid', text }. It starts at the standard 1%,
-  // or blank when the customer bids an amount.
-  const [typed, setTyped] = useState(byBid ? { from: 'bid', text: '' } : standardStart);
+  // `typed` is { from: 'percent' | 'amount' | 'bidPercent' | 'bid', text }. It starts at the standard 1%.
+  // With a bid amount, 'bidPercent' and 'bid' are the two ways of giving the opening bid.
+  const [typed, setTyped] = useState(byBid ? standardBidStart : standardStart);
   const [adjusted, setAdjusted] = useState({ key: null, row: null, error: null });
   const typedKey = `${typed.from}:${typed.text}`;
   let startParams = null;
   if (typed?.from === 'percent' && typed.text.trim() !== '') startParams = { percent: typed.text.trim() };
   if (typed?.from === 'amount' && parseRupees(typed.text)) startParams = { auctionStart: parseRupees(typed.text) };
+  if (typed.from === 'bidPercent' && typed.text.trim() !== '') startParams = { bidStartPercent: typed.text.trim() };
   // A bid is the amount taken off the chit value; the server wants what the customer would get.
-  const startBid = byBid ? parseRupees(typed.text) : null;
+  const startBid = typed.from === 'bid' ? parseRupees(typed.text) : null;
   if (startBid !== null && startBid >= group.commission && startBid < group.chitValue) {
     startParams = { auctionStart: group.chitValue - startBid };
   }
@@ -135,9 +137,14 @@ function AuctionForm({ group, installmentNo, byBid, onSaved, onChanged }) {
   const percentShown = typed.from === 'percent' ? typed.text : pending ? '' : String(installment.percentPerMonth);
   const amountShown = typed?.from === 'amount' ? typed.text : pending ? '' : String(installment.auctionStart);
   const locked = data.installment.isLast || Boolean(blockedReason);
+  const openingBid = pending ? null : group.chitValue - installment.auctionStart;
+  const bidPercentShown = typed.from === 'bidPercent' ? typed.text : pending ? '' : String(installment.bidStartPercent);
+  const openingBidShown = typed.from === 'bid' ? typed.text : pending ? '' : String(openingBid);
+  // What is sent with the bid: a bid auction has already turned what was typed into a start.
+  const chosenStart = !byBid ? startParams : installment.isLast ? {} : { auctionStart: installment.auctionStart };
   // The last installment has no discount, so its bid is fixed.
   const bidText = installment.isLast ? String(byBid ? group.commission : installment.auctionStart) : bid;
-  const lowestBid = installment.isLast ? group.commission : startBid;
+  const lowestBid = installment.isLast ? group.commission : openingBid;
   const bidAmount = parseRupees(bidText);
   const receives = byBid && bidAmount !== null && bidAmount < group.chitValue ? group.chitValue - bidAmount : null;
 
@@ -158,7 +165,7 @@ function AuctionForm({ group, installmentNo, byBid, onSaved, onChanged }) {
     setBusy(true);
     setFormError(null);
     try {
-      const res = await api.get(`${base}/preview`, { params: { auctionEnd, ...startParams } });
+      const res = await api.get(`${base}/preview`, { params: { auctionEnd, ...chosenStart } });
       setReview(res.data.result);
     } catch (e) {
       setFormError(errorMessage(e));
@@ -172,7 +179,7 @@ function AuctionForm({ group, installmentNo, byBid, onSaved, onChanged }) {
     setBusy(true);
     setFormError(null);
     try {
-      await api.post(base, { auctionEnd: review.auctionEnd, ...startParams, winnerMemberId: winner, auctionDate });
+      await api.post(base, { auctionEnd: review.auctionEnd, ...chosenStart, winnerMemberId: winner, auctionDate });
       onSaved(`Installment ${installmentNo} auction saved. Each member pays ${rupee(review.perMemberAmount)}.`);
     } catch (e) {
       setFormError(errorMessage(e));
@@ -188,6 +195,24 @@ function AuctionForm({ group, installmentNo, byBid, onSaved, onChanged }) {
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat label="Chit value" value={rupee(group.chitValue)} hint={`Commission ${rupee(group.commission)}`} />
           <div className="card">
+            <label className="text-xs font-medium tracking-wide text-slate-500 uppercase" htmlFor="bid-rate">
+              Percentage (%)
+            </label>
+            <input
+              id="bid-rate"
+              className="input text-lg font-semibold"
+              inputMode="decimal"
+              value={installment.isLast ? '0' : bidPercentShown}
+              onChange={(e) => change(setTyped)({ target: { value: { from: 'bidPercent', text: e.target.value } } })}
+              readOnly={locked}
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              {pending && typed.from === 'bidPercent'
+                ? 'Enter a percentage from 0 to 10'
+                : `${rupee(group.amountAfterCommission)} × % × ${installment.balanceMonths} months`}
+            </p>
+          </div>
+          <div className="card">
             <label className="text-xs font-medium tracking-wide text-slate-500 uppercase" htmlFor="start-bid">
               Auction starts at (₹)
             </label>
@@ -195,12 +220,16 @@ function AuctionForm({ group, installmentNo, byBid, onSaved, onChanged }) {
               id="start-bid"
               className="input text-lg font-semibold"
               inputMode="numeric"
-              value={installment.isLast ? String(group.commission) : typed.text}
+              value={installment.isLast ? String(group.commission) : openingBidShown}
               onChange={(e) => change(setTyped)({ target: { value: { from: 'bid', text: e.target.value } } })}
               readOnly={locked}
             />
             <p className="mt-1 text-xs text-slate-500">
-              {pending ? `Enter an amount from ${rupee(group.commission)}, such as 200000` : 'Bids start from this amount'}
+              {pending
+                ? `Enter an amount from ${rupee(group.commission)}`
+                : openingBid === group.commission
+                  ? 'The commission is the lowest allowed start'
+                  : 'Bids start from this amount'}
             </p>
           </div>
           <Stat label="Customer receives" value={receives === null ? '-' : rupee(receives)} hint="Chit value less the final bid" />
